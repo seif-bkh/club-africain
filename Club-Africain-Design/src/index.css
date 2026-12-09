@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Archivo", sans-serif;
+  --font-sans: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --font-arabic: "Cairo", serif;
+
+  --color-ca-red: #e40615;
+  --color-ca-scarlet: #c81018;
+  --color-ca-maroon: #68050a;
+  --color-ca-silver: #b4bcba;
+  --color-studio-paper: #f3f2ee;
+  --color-studio-card: #ffffff;
+  --color-studio-ink: #111214;
+  --color-studio-line: #e2e0da;
+  --color-studio-muted: #5d5f66;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-studio-paper);
+  color: var(--color-studio-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-ca-red);
+  color: #ffffff;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+.font-arabic {
+  font-family: var(--font-arabic);
+}
+
+/* subtle archival drafting grid for light & dark inspection mats */
+.mat-grid-light {
+  background-image:
+    linear-gradient(rgba(17, 18, 20, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 18, 20, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.mat-grid-dark {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.checker-alpha {
+  background-image:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.06) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.06) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.06) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* crisp scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #eceae4;
+}
+::-webkit-scrollbar-thumb {
+  background: #c5c2b9;
+  border-radius: 6px;
+  border: 2px solid #eceae4;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c81018;
+}
+
+/* clean studio range input */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #d9d7d0;
+  border-radius: 99px;
+  outline: none;
+}
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #111214;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+input[type="range"].studio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+  background: #c81018;
+}
+input[type="range"].studio-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #111214;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+/* subtle pulse on active callout pins */
+@keyframes pin-ring {
+  0% { transform: scale(1); opacity: 0.65; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.animate-pin-ring {
+  animation: pin-ring 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
