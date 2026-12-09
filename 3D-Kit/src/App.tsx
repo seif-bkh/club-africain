@@ -10,6 +10,10 @@ import {
   type Overrides,
 } from "./data/kitStandard";
 import { buildShirt, exportKitFormat } from "./lib/shirtModel";
+import SpritePool from "./components/SpritePool";
+import { injectParametricUVs } from "./lib/glbUV";
+import { bakedKit, type KitTextureSet } from "./lib/kitTextures";
+import { KITS_2627, type KitId } from "./clubafricain/lib/kits";
 
 type Status = "building" | "ready" | "error";
 
@@ -38,6 +42,14 @@ export default function App() {
   const [script, setScript] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [exporting, setExporting] = useState<string | null>(null);
+
+  // ---- 2D -> 3D dressing ------------------------------------------------
+  const [kitId, setKitId] = useState<KitId>("home");
+  const [textured, setTextured] = useState(true);
+  const [poolReady, setPoolReady] = useState(false);
+  const [kitTex, setKitTex] = useState<KitTextureSet | null>(null);
+  const [uvStats, setUvStats] = useState<{ parts: number; verts: number } | null>(null);
+  const [dressingMsg, setDressingMsg] = useState("");
 
   const params = useMemo(() => buildParams(ov), [ov]);
   const paramKey = JSON.stringify(params);
@@ -74,6 +86,60 @@ export default function App() {
       window.clearTimeout(timer);
     };
   }, [paramKey]);
+
+  /**
+   * Route A dressing: the forma shell ships POSITION + NORMAL only, so we write
+   * analytic TEXCOORD_0 (kitUV.ts) into a copy of the GLB and hand that to the
+   * viewer. The pristine buffer stays in state so the untextured clay preview and
+   * the STL / 3MF / OBJ exports are untouched.
+   */
+  const [uvGlb, setUvGlb] = useState<ArrayBuffer | null>(null);
+  useEffect(() => {
+    if (!glb) {
+      setUvGlb(null);
+      setUvStats(null);
+      return;
+    }
+    try {
+      const { glb: out, stats, parts } = injectParametricUVs(glb);
+      setUvGlb(out);
+      setUvStats({
+        parts: parts.length,
+        verts: stats.reduce((n, s) => n + s.verts, 0),
+      });
+    } catch (e) {
+      console.error("UV injection failed", e);
+      setUvGlb(glb);
+      setUvStats(null);
+    }
+  }, [glb]);
+
+  // Bake the active kit once the hidden sprite pool has committed.
+  useEffect(() => {
+    if (!poolReady) return;
+    let alive = true;
+    setDressingMsg("baking atlas…");
+    bakedKit(kitId, 2048)
+      .then((set) => {
+        if (!alive) return;
+        setKitTex(set);
+        setDressingMsg(
+          `atlas ${set.stats.size}² · ${set.stats.islands} islands · ${Math.round(set.stats.ms)} ms`
+        );
+      })
+      .catch((e) => {
+        if (!alive) return;
+        console.error(e);
+        setKitTex(null);
+        setDressingMsg("bake failed — showing clay preview");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [kitId, poolReady]);
+
+  const shownGlb = textured ? uvGlb ?? glb : glb;
+  const shownTex = textured ? kitTex : null;
 
   const setNum = (k: keyof Overrides) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setOv((prev) => ({ ...prev, [k]: Number(e.target.value) }));
@@ -215,6 +281,42 @@ export default function App() {
               )}
             </div>
 
+            {/* Kit switcher — one baked atlas per design */}
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">
+                Kit
+              </span>
+              <div className="flex rounded-lg bg-slate-100 p-1">
+                {KITS_2627.map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    onClick={() => setKitId(k.id)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                      kitId === k.id
+                        ? "bg-slate-900 text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {k.id === "home" ? "Home" : k.id === "away" ? "Away" : "Third"}
+                  </button>
+                ))}
+              </div>
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={textured}
+                  onChange={(e) => setTextured(e.target.checked)}
+                  className="accent-slate-900"
+                />
+                Club Africain artwork
+              </label>
+              <span className="font-mono text-[10px] text-slate-400">
+                {uvStats ? `UV ${uvStats.parts} parts · ${uvStats.verts.toLocaleString()} verts` : "UV —"}
+                {textured && dressingMsg ? ` · ${dressingMsg}` : ""}
+              </span>
+            </div>
+
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
               {mode === "multiview" && (
                 <span className="hidden text-slate-400 lg:inline">
@@ -247,11 +349,12 @@ export default function App() {
           {/* 3D Canvas */}
           <div className="relative h-[470px] w-full sm:h-[520px]">
             <ShirtViewer
-              glb={glb}
+              glb={shownGlb}
               mode={mode}
               view={view}
               autoRotate={spin}
               wireframe={wireframe}
+              textures={shownTex}
               onSelectPanel={(selected) => {
                 setView(selected);
                 setMode("orbit");
@@ -398,6 +501,9 @@ export default function App() {
           </section>
         </div>
       </main>
+
+      {/* Off-screen SVG pool: the single source of truth for the bake */}
+      <SpritePool onReady={() => setPoolReady(true)} />
     </div>
   );
 }

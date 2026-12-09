@@ -1,0 +1,13 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { injectParametricUVs } from "../src/lib/glbUV.ts";
+const src = readFileSync("tools/proto.glb");
+const ab = src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength);
+const res = injectParametricUVs(ab);
+writeFileSync("tools/proto-uv.glb", Buffer.from(res.glb));
+console.log(res.parts);
+for (const s of res.stats) console.log(s.part, s.verts, "u", s.uMin.toFixed(3), s.uMax.toFixed(3), "v", s.vMin.toFixed(3), s.vMax.toFixed(3));
+const out = Buffer.from(res.glb);
+const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+const jl = dv.getUint32(12, true);
+const json = JSON.parse(out.subarray(20, 20+jl).toString());
+console.log(json.meshes.map(m => [m.name, m.primitives[0].attributes]));

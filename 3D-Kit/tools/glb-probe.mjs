@@ -1,0 +1,10 @@
+import { readFileSync } from "node:fs";
+const buf = readFileSync("tools/proto.glb");
+const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+const jsonLen = dv.getUint32(12, true);
+const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString("utf8"));
+console.log("nodes:", JSON.stringify(json.nodes, null, 1).slice(0, 2000));
+console.log("meshes:", json.meshes.map(m => ({ name: m.name, prims: m.primitives.length, attrs: m.primitives[0].attributes, idx: m.primitives[0].indices, mat: m.primitives[0].material })));
+console.log("materials:", JSON.stringify(json.materials));
+console.log("accessors:", json.accessors.slice(0, 6));
+console.log("mesh count", json.meshes.length, "scene", JSON.stringify(json.scenes));

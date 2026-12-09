@@ -24,6 +24,32 @@ import crestOfficialPng from "../assets/refs/ca-crest-official.png";
 
 export type KitId = "home" | "away" | "third";
 
+/**
+ * Patterned artwork clips, shared by the approved 2D flat-lays and the 3D UV
+ * baker (`src/lib/kitUV.ts`). Both consumers MUST use these paths so a texture
+ * island is a pixel-exact copy of the artwork it dresses.
+ *
+ * NOTE for the 3D-UV step: the Home / Away flat-lays draw their hoops on an
+ * un-clipped rect behind a set-in sleeve panel, so the two front-lay sleeves
+ * only show sponsor marks + lion art there. The 3D baker composes its own
+ * sleeve faces from these same clips (see `kitTextureSources`).
+ */
+export const RAGLAN_L_D =
+  "M234 76 C206 90 174 103 146 116 C113 140 78 184 44 238 L119 294 C138 272 152 256 166 247 C184 185 207 128 234 76 Z";
+
+export const RAGLAN_R_D =
+  "M366 76 C394 90 426 103 454 116 C487 140 522 184 556 238 L481 294 C462 272 448 256 434 247 C416 185 393 128 366 76 Z";
+
+export const SLEEVE_L_D =
+  "M148 115 C115 138 78 184 44 238 L119 294 C138 272 152 256 166 247 C161 200 155 157 148 115 Z";
+
+export const SLEEVE_R_D =
+  "M452 115 C485 138 522 184 556 238 L481 294 C462 272 448 256 434 247 C439 200 445 157 452 115 Z";
+
+/** Whole silhouette union — used to trim sleeve texture islands to the panel. */
+export const FULL_SILHOUETTE_D =
+  "M232 75 C210 87 176 101 146 116 C113 140 78 184 44 238 L119 294 C138 272 152 256 164 248 C168 308 171 365 168 424 C166 476 162 524 157 568 Q300 592 443 568 C438 524 434 476 432 424 C429 365 432 308 436 248 C448 256 462 272 481 294 L556 238 C522 184 487 140 454 116 C424 101 390 87 368 75 Q300 94 232 75 Z";
+
 export interface SwatchDef {
   id: string;
   name: string;

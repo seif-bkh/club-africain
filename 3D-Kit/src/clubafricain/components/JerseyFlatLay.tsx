@@ -1,5 +1,13 @@
 import { forwardRef, useId, useMemo } from "react";
-import type { KitColorOverrides, KitSpec } from "../lib/kits";
+import {
+  FULL_SILHOUETTE_D,
+  RAGLAN_L_D,
+  RAGLAN_R_D,
+  SLEEVE_L_D,
+  SLEEVE_R_D,
+  type KitColorOverrides,
+  type KitSpec,
+} from "../lib/kits";
 import {
   buildDistressedHoop,
   JACQUARD_RECTS,
@@ -104,21 +112,8 @@ const TORSO_FRONT_D =
 const TORSO_BACK_D =
   "M232 74 C210 86 176 101 146 116 C153 158 160 202 164 248 C168 308 171 365 168 424 C166 476 162 524 157 568 Q300 594 443 568 C438 524 434 476 432 424 C429 365 432 308 436 248 C440 202 447 158 454 116 C424 101 390 86 368 74 Q300 88 232 74 Z";
 
-// Left sleeve on screen (wearer's right arm in front view, wearer's left arm in back view)
-const SLEEVE_L_D =
-  "M148 115 C115 138 78 184 44 238 L119 294 C138 272 152 256 166 247 C161 200 155 157 148 115 Z";
-
-// Right sleeve on screen (wearer's left arm in front view, wearer's right arm in back view)
-const SLEEVE_R_D =
-  "M452 115 C485 138 522 184 556 238 L481 294 C462 272 448 256 434 247 C439 200 445 157 452 115 Z";
-
-// Raglan sleeves for Third kit (extend up directly to collar points!)
-const RAGLAN_L_D =
-  "M234 76 C206 90 174 103 146 116 C113 140 78 184 44 238 L119 294 C138 272 152 256 166 247 C184 185 207 128 234 76 Z";
-
-const RAGLAN_R_D =
-  "M366 76 C394 90 426 103 454 116 C487 140 522 184 556 238 L481 294 C462 272 448 256 434 247 C416 185 393 128 366 76 Z";
-
+// Raglan sleeves for Third kit (extend up directly to collar points!).
+// Shared with the 3D UV baker so texture islands == flat-lay artwork.
 // Ribbed cuff strips at the end of each sleeve
 const CUFF_L_D = "M44 238 L56 221 L130 277 L119 294 Z";
 const CUFF_L_MID_D = "M50 229.5 L124.5 285.5";
@@ -131,10 +126,6 @@ const SIDE_PANEL_L_D =
   "M164 247 L186 260 C189 322 190 385 186 446 C183 494 179 534 176 571 L157 568 C162 524 166 476 168 424 C171 365 168 308 164 247 Z";
 const SIDE_PANEL_R_D =
   "M436 247 L414 260 C411 322 410 385 414 446 C417 494 421 534 424 571 L443 568 C438 524 434 476 432 424 C429 365 432 308 436 247 Z";
-
-// Whole silhouette union for drop shadow / full clip
-const FULL_SILHOUETTE_D =
-  "M232 75 C210 87 176 101 146 116 C113 140 78 184 44 238 L119 294 C138 272 152 256 164 248 C168 308 171 365 168 424 C166 476 162 524 157 568 Q300 592 443 568 C438 524 434 476 432 424 C429 365 432 308 436 248 C448 256 462 272 481 294 L556 238 C522 184 487 140 454 116 C424 101 390 87 368 75 Q300 94 232 75 Z";
 
 export const JerseyFlatLay = forwardRef<SVGSVGElement, JerseyFlatLayProps>(function JerseyFlatLay(
   {

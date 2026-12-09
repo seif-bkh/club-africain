@@ -34,7 +34,10 @@ interface Props {
   view: CameraView;
   autoRotate: boolean;
   wireframe: boolean;
+  /** Baked PBR set for the active kit; null = untextured clay preview. */
+  textures?: FabricTextures | null;
   onSelectPanel?: (view: CameraView) => void;
+  onProgress?: (msg: string) => void;
 }
 
 interface Ctx {
@@ -91,33 +94,75 @@ function disposeObject(o: THREE.Object3D) {
   });
 }
 
-function applyFabricMaterial(root: THREE.Object3D, wireframe: boolean) {
+/**
+ * Per-part fabric tuning. A jersey is one substrate (brushed polyester) with
+ * three different trims, so the atlas is shared and only the surface response
+ * changes: rib knit reads matte, the twill tape catches light, the body has a
+ * faint satin sheen from the Kelme dry-brush finish.
+ */
+const FABRIC: Record<string, { roughness: number; sheen: number; sheenColor: number; clearcoat?: number }> = {
+  collar_rib: { roughness: 0.92, sheen: 0.55, sheenColor: 0xdfe3e8 },
+  neck_tape: { roughness: 0.86, sheen: 0.45, sheenColor: 0xe7e2d6 },
+  torso: { roughness: 0.62, sheen: 0.42, sheenColor: 0xffffff, clearcoat: 0.06 },
+  sleeve_l: { roughness: 0.64, sheen: 0.42, sheenColor: 0xffffff, clearcoat: 0.06 },
+  sleeve_r: { roughness: 0.64, sheen: 0.42, sheenColor: 0xffffff, clearcoat: 0.06 },
+};
+
+function fabricFor(name: string) {
+  const key = Object.keys(FABRIC).find((k) => name.includes(k));
+  return FABRIC[key ?? "torso"] ?? FABRIC.torso;
+}
+
+export interface FabricTextures {
+  albedo: THREE.Texture;
+  normal: THREE.Texture;
+  roughness: THREE.Texture;
+}
+
+/**
+ * Texture-aware material factory. Every mesh keeps its own material instance so
+ * the collar can stay matte while the body picks up sheen, but all of them
+ * sample the same baked atlas — the UV islands in `kitUV.ts` are what separate
+ * the parts, not the material.
+ */
+function applyFabricMaterial(
+  root: THREE.Object3D,
+  wireframe: boolean,
+  maps: FabricTextures | null
+) {
   root.traverse((c) => {
     const mesh = c as THREE.Mesh;
     if (!mesh.isMesh) return;
-    const isTrim = mesh.name.includes("collar") || mesh.name.includes("tape");
+    const tune = fabricFor(mesh.name);
     const oldMat = mesh.material as THREE.Material | THREE.Material[] | undefined;
     if (Array.isArray(oldMat)) oldMat.forEach((m) => m.dispose());
     else oldMat?.dispose();
 
     mesh.material = new THREE.MeshPhysicalMaterial({
-      color: isTrim ? 0xf3f4f6 : 0xf7f7f9,
-      roughness: isTrim ? 0.78 : 0.68,
+      color: maps ? 0xffffff : 0xf7f7f9,
+      map: maps?.albedo ?? null,
+      normalMap: maps?.normal ?? null,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: maps?.roughness ?? null,
+      roughness: tune.roughness,
       metalness: 0.0,
-      sheen: 0.35,
+      sheen: tune.sheen,
       sheenRoughness: 0.72,
-      sheenColor: new THREE.Color(0xffffff),
-      clearcoat: 0.0,
+      sheenColor: new THREE.Color(tune.sheenColor),
+      clearcoat: tune.clearcoat ?? 0.0,
+      clearcoatRoughness: 0.55,
       side: THREE.DoubleSide,
       wireframe,
     });
   });
 }
 
-export default function ShirtViewer({ glb, mode, view, autoRotate, wireframe, onSelectPanel }: Props) {
+export default function ShirtViewer({ glb, mode, view, autoRotate, wireframe, textures = null, onSelectPanel }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<Ctx | null>(null);
   const modeRef = useRef<ViewerMode>(mode);
+  const texRef = useRef<FabricTextures | null>(textures);
+  texRef.current = textures;
   modeRef.current = mode;
 
   useEffect(() => {
@@ -257,7 +302,7 @@ export default function ShirtViewer({ glb, mode, view, autoRotate, wireframe, on
       (gltf) => {
         if (cancelled || !ctxRef.current) return;
         const obj = gltf.scene;
-        applyFabricMaterial(obj, wireframe);
+        applyFabricMaterial(obj, wireframe, texRef.current);
         const box = new THREE.Box3().setFromObject(obj);
         const center = box.getCenter(new THREE.Vector3());
         obj.position.sub(center);
@@ -277,11 +322,11 @@ export default function ShirtViewer({ glb, mode, view, autoRotate, wireframe, on
     };
   }, [glb]);
 
-  // Toggle wireframe without reloading GLB
+  // Toggle wireframe / swap texture set without reloading GLB
   useEffect(() => {
     const cur = ctxRef.current;
-    if (cur?.model) applyFabricMaterial(cur.model, wireframe);
-  }, [wireframe]);
+    if (cur?.model) applyFabricMaterial(cur.model, wireframe, textures);
+  }, [wireframe, textures]);
 
   // Apply orbit camera preset
   useEffect(() => {
