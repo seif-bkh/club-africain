@@ -45,7 +45,8 @@ strategies/
 | `12` | Brush Edge Roughness locked at **60%** | Home & Away hoops | `approved` | *"Brush Edge Roughness = 60% is good. (home and away_"* | Default `brushAmplitude: 0.6`, ✓ marker in studio | [`approved/12-brush-edge-roughness-60.md`](approved/12-brush-edge-roughness-60.md) |
 | `13` | Back-panel separation (crescent yoke, downward rear neckline, lower rear mane) + motif-free Third back | Home, Away, Third | `pending-review` | **PENDING USER DECISION** | Away motto `1.4:1` → **3.26:1**; Third rear std **3.70** (no motif) | [`pending-review/13-back-panel-separation-third-motif-free.md`](pending-review/13-back-panel-separation-third-motif-free.md) |
 | `14` | Match-photo rear hoop layout with cut numerals and level motto | Home & Away backs | `approved` | *"that's magnificent m impressed for real. now just make the back motto straight without curves (just like the third) and that would be our last edit for the 2d section and we mark it as complete."* | Shared rear proportions; level motto; distinct match and shop editions | [`approved/14-photo-based-match-back-layout.md`](approved/14-photo-based-match-back-layout.md) |
-| `15` | UV Texture Atlas — production color map, mm/mirror metadata UVs, batch bake | All kits (3D readiness) | `pending-review` | **PENDING USER DECISION** | Clean albedo (no UI burn-in), `Bake All 4 Maps`, full `uv/mm/mirrored` spec | [`pending-review/15-uv-texture-atlas.md`](pending-review/15-uv-texture-atlas.md) |
+| `15` | UV Texture Atlas — production color map, mm/mirror metadata UVs, batch bake | All kits (3D readiness) | `approved` | *"execute the full plan"* | Clean albedo (no UI burn-in), `Bake All 4 Maps`, full `uv/mm/mirrored` spec | [`approved/15-uv-texture-atlas.md`](approved/15-uv-texture-atlas.md) |
+| `16` | Textured raglan prototype — runtime atlas bake + parametric UVs on forma shell (Strategy A) | All kits (3D) | `pending-review` | **PENDING USER DECISION** | One shell + 3 texture sets; Route A UVs; textured viewer | [`pending-review/16-textured-raglan-prototype.md`](pending-review/16-textured-raglan-prototype.md) |
 
 ---
 
@@ -55,5 +56,5 @@ The 2D identity, palette, crest, kit artwork, Home & Away shoulders and all thre
 
 ## Upcoming Planned Strategies (Not Started)
 
-- **`15`** — Pattern-piece 2048×2048 UV texture atlas baked directly from approved 2D SVG layers (Phase 2).
-- **`16`** — Rebuilt 3D draped garment mesh using verified Phase 1/2 assets (Phase 3).
+- **`16`** — Textured raglan prototype (Strategy A) — in progress, pending review.
+- **`17`** — Set-in shell + 3 collar geometries (Strategy B) — after 16 is approved.
