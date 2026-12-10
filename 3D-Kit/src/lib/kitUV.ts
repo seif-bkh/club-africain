@@ -23,6 +23,8 @@
  * show. Documented in Strategy 15 (§ "Route A projection").
  * -------------------------------------------------------------------------- */
 
+import { islandSize, ROW_HEM_BACK, cmToRow } from "./kitScale";
+
 export type KitId = "home" | "away" | "third";
 
 export interface AtlasRect {
@@ -59,10 +61,48 @@ export const TORSO_CROP_BACK: AtlasCrop = { x0: 146, x1: 454, y0: 40, y1: 600 };
  * the Home / Away flat-lays draw. Same artwork, wider clip — documented in
  * Strategy 16 § "sleeve clip".
  */
-export const SLEEVE_L_CROP: AtlasCrop = { x0: 40, x1: 240, y0: 68, y1: 300 };
-export const SLEEVE_R_CROP: AtlasCrop = { x0: 360, x1: 560, y0: 68, y1: 300 };
+/**
+ * Sleeve tube crop.
+ *
+ * A hoop runs horizontally round the whole garment, so the sleeve's band at a
+ * given height must be the SAME artwork as the torso's band at that height —
+ * that is what makes the stripes carry across the raglan seam. The set-in
+ * sleeve drawn on the flat-lay cannot do this: its cuff band and stripes are
+ * laid out for a panel rotated ~40 degrees, so wrapping it around a raglan tube
+ * produced the blotchy sleeve earlier proofs showed.
+ *
+ * So the sleeve islands sample the torso panel's own side band instead. Because
+ * the sleeve v is driven by world height (the same calibration the torso uses),
+ * a 20 cm hoop lands at the same v on both and the seam is continuous by
+ * construction rather than by eye.
+ */
+/* Rows 70..290 are the arm's own height band: the cuff hangs at 42.6 cm and the
+ * shoulder tops out at 70.6 cm, i.e. rows 282 down to 74 at the shared scale.
+ * Taking the whole panel height would waste most of the atlas on artwork the
+ * sleeve never shows. */
+/* The band is the panel's inner flank: hoops only, clear of the crest, the
+ * KELME paw and the back-print block, which all sit on the centre-front. */
+export const SLEEVE_L_CROP: AtlasCrop = { x0: 300, x1: 356, y0: 70, y1: 290 };
+export const SLEEVE_R_CROP: AtlasCrop = { x0: 244, x1: 300, y0: 70, y1: 290 };
+/**
+ * The four sleeve faces sample the front panel's side bands (see above).
+ * All four read the FRONT sprite: the back panel carries the number and the
+ * back print, which must not reappear on a sleeve. On a hooped shirt the flank
+ * artwork is identical front and back, so nothing is lost.
+ */
+export const SLEEVE_FACE_CROPS: Record<string, AtlasCrop> = {
+  frontL: SLEEVE_L_CROP,
+  frontR: SLEEVE_R_CROP,
+  backL: SLEEVE_L_CROP,
+  backR: SLEEVE_R_CROP,
+};
+
 /** Collar band + inner neck binding are cropped straight off the front flat-lay. */
-export const COLLAR_CROP: AtlasCrop = { x0: 470, x1: 594, y0: 330, y1: 470 };
+/* Collar: the swatch's top 72 rows are the plain rib ground. The accent bands
+ * below it are drawn as stacked rectangles, which the ring's angular sweep
+ * turns into moire; the 3D collar carries its accent as a separate raised
+ * course instead, so it samples the ground only. */
+export const COLLAR_CROP: AtlasCrop = { x0: 470, x1: 594, y0: 330, y1: 402 };
 export const TAPE_CROP: AtlasCrop = { x0: 470, x1: 594, y0: 486, y1: 522 };
 
 /**
@@ -71,6 +111,56 @@ export const TAPE_CROP: AtlasCrop = { x0: 470, x1: 594, y0: 486, y1: 522 };
  * keeps ~1:1 texel density; the right column stacks the four sleeve faces plus
  * the collar and neck-tape strips.
  */
+/**
+ * Islands are laid out by packing, not by hand. Each rect is its crop scaled by
+ * `ATLAS_PER_UNIT`, so `rect.w / rect.h === cropW / cropH` for every island and
+ * the compositor's aspect-fit is an identity. The right-hand column and the
+ * second torso panel are placed at fixed origins; the sheet is 1024 px on its
+ * long side, which gives ~2.5 texels per drawing unit — comfortably above the
+ * ~1.4 u/cm the torso needs at 2048.
+ */
+const PAD = 0.008; // gutter between islands, in atlas fraction
+const torsoSize = islandSize(TORSO_CROP);
+const torsoBackSize = islandSize(TORSO_CROP_BACK);
+const sleeveSize = islandSize(SLEEVE_FACE_CROPS.frontL);
+const collarSize = islandSize(COLLAR_CROP);
+const tapeSize = islandSize(TAPE_CROP);
+
+/* Three columns: the two torso panels side by side, the four sleeve faces
+ * stacked, then the collar and tape strips. Every x is derived from the
+ * previous element's right edge so the packing cannot silently overlap —
+ * the previous hand-typed rects put the sleeve column straight on top of the
+ * back panel, which is what made the back read as scrambled black chevrons. */
+const colTorsoFront = PAD;
+const colTorsoBack = colTorsoFront + torsoSize.w + PAD;
+
+/* Two zones, packed so nothing can overlap:
+ *   left  — torso front + back panels side by side (tall, 0.572)
+ *   below — the sleeve tube swatch, full width (0.600 x 0.172)
+ *   right — the four sleeve faces and the two trim strips (short) */
+const rowTorso = PAD;
+const colSleeves = colTorsoBack + torsoBackSize.w + PAD;
+const colTrim = colSleeves + sleeveSize.w + PAD;
+
+const rowsSleeve = [
+  PAD,
+  PAD + sleeveSize.h + PAD,
+  PAD + 2 * (sleeveSize.h + PAD),
+  PAD + 3 * (sleeveSize.h + PAD),
+];
+const rowCollar = PAD;
+const rowTape = rowCollar + collarSize.h + PAD;
+
+if (typeof process !== "undefined" && process.env?.ATLAS_DEBUG) {
+  const right = colTrim + Math.max(collarSize.w, tapeSize.w);
+  const bottom = Math.max(
+    rowsSleeve[3] + sleeveSize.h,
+    rowTorso + Math.max(torsoSize.h, torsoBackSize.h)
+  );
+  console.log(`atlas occupancy right=${right.toFixed(3)} bottom=${bottom.toFixed(3)}`);
+  if (right > 0.995 || bottom > 0.995) console.error("ATLAS OVERFLOW");
+}
+
 export const ATLAS_ISLANDS: {
   torsoFront: IslandDef;
   torsoBack: IslandDef;
@@ -83,49 +173,49 @@ export const ATLAS_ISLANDS: {
 } = {
   torsoFront: {
     key: "torso-front",
-    rect: { x: 0.008, y: 0.008, w: 0.330, h: 0.585 },
+    rect: { x: colTorsoFront, y: rowTorso, ...torsoSize },
     crop: TORSO_CROP,
     side: "front",
   },
   torsoBack: {
     key: "torso-back",
-    rect: { x: 0.345, y: 0.008, w: 0.330, h: 0.585 },
+    rect: { x: colTorsoBack, y: rowTorso, ...torsoBackSize },
     crop: TORSO_CROP_BACK,
     side: "back",
   },
   sleeveFrontL: {
     key: "sleeve-front-l",
-    rect: { x: 0.688, y: 0.008, w: 0.147, h: 0.160 },
-    crop: SLEEVE_L_CROP,
+    rect: { x: colSleeves, y: rowsSleeve[0], ...sleeveSize },
+    crop: SLEEVE_FACE_CROPS.frontL,
     side: "front",
   },
   sleeveFrontR: {
     key: "sleeve-front-r",
-    rect: { x: 0.843, y: 0.008, w: 0.147, h: 0.160 },
-    crop: SLEEVE_R_CROP,
+    rect: { x: colSleeves, y: rowsSleeve[1], ...sleeveSize },
+    crop: SLEEVE_FACE_CROPS.frontR,
     side: "front",
   },
   sleeveBackL: {
     key: "sleeve-back-l",
-    rect: { x: 0.688, y: 0.176, w: 0.147, h: 0.160 },
-    crop: SLEEVE_L_CROP,
-    side: "back",
+    rect: { x: colSleeves, y: rowsSleeve[2], ...sleeveSize },
+    crop: SLEEVE_FACE_CROPS.backL,
+    side: "front",
   },
   sleeveBackR: {
     key: "sleeve-back-r",
-    rect: { x: 0.843, y: 0.176, w: 0.147, h: 0.160 },
-    crop: SLEEVE_R_CROP,
-    side: "back",
+    rect: { x: colSleeves, y: rowsSleeve[3], ...sleeveSize },
+    crop: SLEEVE_FACE_CROPS.backR,
+    side: "front",
   },
   collar: {
     key: "collar-strip",
-    rect: { x: 0.688, y: 0.352, w: 0.302, h: 0.1014 },
+    rect: { x: colTrim, y: rowCollar, ...collarSize },
     crop: COLLAR_CROP,
     side: "front",
   },
   tape: {
     key: "neck-tape",
-    rect: { x: 0.688, y: 0.470, w: 0.302, h: 0.0614 },
+    rect: { x: colTrim, y: rowTape, ...tapeSize },
     crop: TAPE_CROP,
     side: "front",
   },
@@ -161,44 +251,53 @@ export function islandUV(rect: AtlasRect, u: number, v: number): [number, number
 /* Landmark calibration                                                        */
 /* -------------------------------------------------------------------------- */
 
-/** z (cm, forma scene, Z-up) -> flat-lay pixel row. Front panel. */
+/**
+ * Centimetres above the hem -> flat-lay row, front panel.
+ *
+ * Derived from the shared scale in `kitScale.ts` rather than listed by hand, so
+ * a change to `UNITS_PER_CM` moves the artwork with the garment instead of
+ * silently desynchronising it. The knots are the anatomical stations forma
+ * already uses (`armpitZ` 48.55, yoke 57, neck seam 65.5, HPS 71.4).
+ */
 const FRONT_ROWS: [number, number][] = [
-  [0.0, 598],
-  [24.5, 372],
-  [48.55, 247],
-  [57.0, 196],
-  [65.5, 140],
-  [71.4, 56],
+  [0.0, cmToRow(0)],
+  [24.5, cmToRow(24.5)],
+  [48.55, cmToRow(48.55)],
+  [57.0, cmToRow(57.0)],
+  [65.5, cmToRow(65.5)],
+  [71.4, cmToRow(71.4)],
 ];
 /**
- * Half-width of the flat-lay torso silhouette at a given flat-lay row, in SVG
- * units around x = 300 (measured off the approved `TORSO_FRONT_D` control
- * points). The 3D chest is wider than the flat-lay's drawn chest, so mapping
- * x → crop edges would stretch background into the shell; mapping x → the
- * silhouette instead keeps the crest / sponsor marks at photo scale and keeps
- * the hoops' full-bleed satin edge exactly on the side seam.
+ * Drawing half-width of the torso silhouette at a given flat-lay row, in units
+ * from x = 300. Measured off the approved `TORSO_FRONT_D` outline with
+ * `tools/torso-rows.mjs`, so the hoops' full-bleed satin edge lands exactly on
+ * the side seam instead of smearing background into the shell.
  */
 const FLAT_HALF_WIDTH: [number, number][] = [
-  [112, 154],
-  [140, 148],
-  [200, 140],
-  [248, 136],
-  [372, 133],
-  [424, 132],
-  [500, 137],
-  [568, 143],
+  [93, 108],
+  [112, 148],
+  [175, 145],
+  [238, 137],
+  [301, 133],
+  [360, 131],
+  [416, 132],
+  [479, 135],
+  [539, 140],
 ];
 /** Crop half-width (146..454 → 154). Any background the crop still carries is
  *  handled by the texture bleed in `kitTextures.ts`. */
 const CROP_HALF = 154;
 
-/** z -> flat-lay row on the back panel (drop-tail hem sits at y ≈ 576). */
+/**
+ * Centimetres above the hem -> flat-lay row, back panel. The drop-tail hem sits
+ * lower in the drawing, so the scale is measured from its own hem row.
+ */
 const BACK_ROWS: [number, number][] = [
-  [0.0, 576],
-  [24.5, 372],
-  [48.55, 247],
-  [57.0, 194],
-  [71.4, 64],
+  [0.0, cmToRow(0, ROW_HEM_BACK)],
+  [24.5, cmToRow(24.5, ROW_HEM_BACK)],
+  [48.55, cmToRow(48.55, ROW_HEM_BACK)],
+  [57.0, cmToRow(57.0, ROW_HEM_BACK)],
+  [71.4, cmToRow(71.4, ROW_HEM_BACK)],
 ];
 
 function piecewiseLinear(knots: [number, number][], x: number): number {
@@ -347,10 +446,19 @@ function unwrapSleeve(pos: Float32Array, out: Float32Array, side: "L" | "R") {
     if (t < sMin) sMin = t;
     if (t > sMax) sMax = t;
   }
-  const span = Math.max(1e-6, sMax - sMin);
+  // `proj` is still used to build the perpendicular frame offset below; the
+  // along-axis span is no longer the v driver.
+  void sMax;
+  void sMin;
 
   const frontIsland = side === "L" ? ATLAS_ISLANDS.sleeveFrontL : ATLAS_ISLANDS.sleeveFrontR;
   const backIsland = side === "L" ? ATLAS_ISLANDS.sleeveBackL : ATLAS_ISLANDS.sleeveBackR;
+
+  // The sleeve islands sit on the same vertical scale as the torso, so the same
+  // row<->cm calibration applies: v = 0 is the crop's bottom row.
+  let yMax = 0;
+  for (let i = 0; i < n; i++) if (pts[i][1] > yMax) yMax = pts[i][1];
+  const scaleZ = (yMax * 100) / 71.4 || 1;
 
   for (let i = 0; i < n; i++) {
     const d: V3 = [pts[i][0] - centroid[0], pts[i][1] - centroid[1], pts[i][2] - centroid[2]];
@@ -359,15 +467,36 @@ function unwrapSleeve(pos: Float32Array, out: Float32Array, side: "L" | "R") {
     const isFront = Math.abs(phi) <= Math.PI / 2;
     const psi = isFront ? phi : phi > 0 ? phi - Math.PI : phi + Math.PI;
     const u = clamp01(0.5 + psi / Math.PI);
-    const s = (proj[i] - sMin) / span; // 0 = raglan seam, 1 = cuff
     const island = isFront ? frontIsland : backIsland;
-    const [tu, tv] = islandUV(island.rect, u, 1 - s);
+    // v from WORLD HEIGHT, not from the distance along the sleeve axis.
+    //
+    // A football hoop runs horizontally round the shirt, so on the sleeve it
+    // must stay at a constant height in space and continue the torso's bands
+    // across the raglan seam. Mapping v along the (tilted) sleeve axis instead
+    // made every band perpendicular to a 40-degree tube, which is what read as
+    // a sunburst radiating out of the shoulder. World height is also what the
+    // torso unwrap uses, so the two now share one v: the seam is continuous by
+    // construction rather than by eye.
+    const worldCm = (pts[i][1] * 100) / scaleZ;
+    const row = piecewiseLinear(isFront ? FRONT_ROWS : BACK_ROWS, worldCm);
+    const v = clamp01((island.crop.y1 - row) / (island.crop.y1 - island.crop.y0));
+    const [tu, tv] = islandUV(island.rect, u, v);
     out[i * 2] = tu;
     out[i * 2 + 1] = tv;
   }
 }
 
-/** Ring-shaped parts (collar / neck tape): u = ring angle, v = height fraction. */
+/**
+ * Ring-shaped parts (collar / tape).
+ *
+ * The print on a rib band runs *around* the neck: the band's own length is the
+ * ring, its height is only ~8 cm. So the ring angle must drive the island's
+ * long axis (v, 124 units wide in the crop) and the height must drive the short
+ * axis (u, 140 / 36 units). Feeding angle -> u and height -> v — the previous
+ * mapping — turned the print 90 degrees, which is exactly the "smeared scarf"
+ * look: the collar's 140-unit crop height was squeezed into the band's 7.8 cm
+ * and the ring was stretched over the 124-unit width.
+ */
 function unwrapRing(pos: Float32Array, out: Float32Array, island: IslandDef, buckets = 72) {
   const n = pos.length / 3;
   // Per-angle y range so the tilted cervical collar keeps a level rib band.
@@ -392,8 +521,9 @@ function unwrapRing(pos: Float32Array, out: Float32Array, island: IslandDef, buc
     const y = pos[i * 3 + 1];
     const span = Math.max(1e-4, hi[b] - lo[b]);
     const w = clamp01((y - lo[b]) / span);
-    const u = clamp01(0.5 + a / (2 * Math.PI));
-    const [tu, tv] = islandUV(island.rect, u, w);
+    const ring = clamp01(0.5 + a / (2 * Math.PI));
+    // angle -> long axis (v), height -> short axis (u)
+    const [tu, tv] = islandUV(island.rect, w, ring);
     out[i * 2] = tu;
     out[i * 2 + 1] = tv;
   }

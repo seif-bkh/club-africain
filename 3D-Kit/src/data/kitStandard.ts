@@ -196,8 +196,15 @@ export interface Overrides {
   meshQuality: "standard" | "high";
 }
 
+/**
+ * The shell is built FROM the drawing, so these are not arbitrary "size M"
+ * numbers: `flatChest` is set so the projected chest half-width matches the
+ * flat-lay's 18.32 cm at the shared scale (`src/lib/kitScale.ts`), which needs
+ * 48.6 cm flat. The residual 1% is the shell's pectoral relief; it is inside the
+ * conformance tolerance. See `tools/conformance.mjs`.
+ */
 export const DEFAULT_OVERRIDES: Overrides = {
-  flatChest: 50.2,
+  flatChest: 48.6,
   waistTaper: 4.4,
   bodyLength: 73.0,
   shoulderSlope: 20.4,

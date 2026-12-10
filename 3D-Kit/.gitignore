@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.proof-tmp/
+# bundled/derived tool outputs
+tools/.proof.mjs
+tools/.flatlay.cjs
+tools/.build-glb.mjs
+tools/.conf.mjs
+tools/.audit.mjs
+tools/proto.glb
+tools/proto.fp
+tools/.build.fp

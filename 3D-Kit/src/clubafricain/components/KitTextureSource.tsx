@@ -88,6 +88,7 @@ const SLEEVE_BOX = {
   right: { x: 360, y: 0, w: 200, h: 232 },
 };
 
+
 export const KitTextureSource = forwardRef<SVGSVGElement, KitTextureSourceProps>(
   function KitTextureSource(
     { kit, side, colors: colorProp, layers: layerProp, params: paramProp },
